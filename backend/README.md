@@ -22,3 +22,10 @@ Não envie nenhuma dessas credenciais no chat nem as grave no GitHub. Se a chave
 - O CORS é aberto para permitir o WebView Android; a autorização é feita pelo token.
 - Não envie dados pessoais ou segredos em mensagens.
 - Use o BLACK para aprendizado e testes em sistemas próprios ou com autorização explícita.
+
+
+## Módulos OSINT, Kali e segurança do BLACK
+
+O catálogo do aplicativo é uma seleção curada de fontes públicas, documentação e ferramentas defensivas. Ele não representa a totalidade do OSINT4ALL nem instala ou executa automaticamente todos os pacotes do Kali. Para a lista completa e atualizada de pacotes Kali, consulte https://www.kali.org/tools/. No Android, a compatibilidade depende do Termux, da arquitetura e das permissões do sistema.
+
+O BLACK prioriza consultas passivas de domínio (RDAP, DNS, certificados e reputação), auditoria de ativos próprios, análise de código/dependências e laboratórios educacionais. Ferramentas de rastreamento de pessoas, enumeração de perfis pessoais (incluindo Sherlock), coleta de dados privados, exploração não autorizada, roubo de credenciais e automação ofensiva não são integradas. Nmap e ferramentas de teste só devem ser usadas em redes e sistemas próprios ou explicitamente autorizados.
