@@ -2,13 +2,32 @@ package com.black.assistant
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.ViewGroup
+import android.widget.Toast
 
 class MainActivity : Activity() {
+    inner class BlackAndroidBridge {
+        @JavascriptInterface
+        fun openTermux() {
+            runOnUiThread {
+                val launch = packageManager.getLaunchIntentForPackage("com.termux")
+                if (launch != null) {
+                    startActivity(launch)
+                } else {
+                    Toast.makeText(this@MainActivity, "Termux não está instalado. Abrindo a página oficial.", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://termux.dev/")))
+                }
+            }
+        }
+    }
+
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,6 +39,7 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
+            addJavascriptInterface(BlackAndroidBridge(), "BlackAndroid")
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
             loadUrl("file:///android_asset/black/index.html")
