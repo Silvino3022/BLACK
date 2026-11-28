@@ -14,23 +14,29 @@ small{color:#b69b9d;letter-spacing:2px}.wrap{padding:16px;max-width:800px;margin
 h2{font-size:13px;letter-spacing:2px;color:#ff7177}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 button,input{border:1px solid #762431;border-radius:10px;background:#190c0e;color:white;padding:12px;font:inherit}
 button{background:#940c20}.tile{text-align:left;background:#1b1012}input{width:100%;margin:7px 0}
-#log{min-height:80px;white-space:pre-wrap;color:#ffb3b6}
+#log{min-height:80px;white-space:pre-wrap;color:#ffb3b6}.muted{color:#bbaeb0;font-size:13px;line-height:1.5}
 </style></head>
 <body><header><h1>BLACK</h1><small>PERSONAL INTELLIGENCE SYSTEM</small></header>
 <main class="wrap">
 <div class="core"><b>BLACK</b></div>
 <section class="card"><h2>PAINEL DE CONTROLE</h2><div class="grid">
-<button class="tile" onclick="reply('Assistente local pronto. Digite uma mensagem abaixo.')">◉ ASSISTENTE</button>
-<button class="tile" onclick="reply('Informações avançadas do Android serão adicionadas em um módulo nativo.')">▣ SISTEMA</button>
-<button class="tile" onclick="reply('Organize suas tarefas nesta versão inicial.')">✓ TAREFAS</button>
-<button class="tile" onclick="reply('Use fontes públicas e respeite a privacidade.')">⌕ OSINT SEGURO</button>
+<button class="tile" onclick="reply('Assistente local pronto. A conexão com IA ainda precisa de backend seguro.')">◉ ASSISTENTE</button>
+<button class="tile" onclick="reply('As informações detalhadas do Android exigem módulos nativos adicionais.')">▣ SISTEMA</button>
+<button class="tile" onclick="reply('O módulo de tarefas está previsto para uma próxima etapa.')">✓ TAREFAS</button>
+<button class="tile" onclick="reply('Use somente fontes públicas e pesquisas autorizadas.')">⌕ OSINT SEGURO</button>
 </div></section>
+<section class="card"><h2>BLACK LINUX / TERMINAL</h2>
+<p>Abra o Termux instalado no seu Android. Os comandos são executados no próprio Termux e ficam sob seu controle.</p>
+<button onclick="openTermux()">ABRIR TERMINAL TER﻿MUX</button>
+<p class="muted">Esta integração apenas abre o aplicativo Termux. O BLACK ainda não executa comandos por conta própria nem instala ferramentas automaticamente. Revise cada comando antes de executá-lo.</p>
+</section>
 <section class="card"><h2>BLACK CHAT</h2><div id="log">BLACK inicializado. Olá!</div>
 <input id="message" placeholder="Digite sua mensagem"><button onclick="send()">ENVIAR</button></section>
-<section class="card"><h2>STATUS</h2><p>Aplicativo Android nativo com interface local.</p>
-<p>O assistente ainda não está conectado a um serviço de IA. Não insira chaves ou senhas nesta demonstração.</p></section>
+<section class="card"><h2>STATUS</h2><p>Interface Android local com atalho para Termux.</p>
+<p>Gemini, voz, automações e módulos OSINT ainda não estão conectados nesta versão.</p></section>
 </main>
 <script>
 function reply(t){document.getElementById('log').textContent=t}
+function openTermux(){if(window.BlackAndroid){BlackAndroid.openTermux()}else{reply('Este recurso funciona na versão Android instalada do BLACK.')}}
 function send(){let e=document.getElementById('message'),v=e.value.trim();if(!v)return;reply('Você: '+v+'\nBLACK: Recebi sua mensagem. A integração com IA será adicionada por um backend seguro.');e.value=''}
 </script></body></html>
