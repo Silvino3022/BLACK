@@ -38,3 +38,12 @@ O BLACK prioriza consultas passivas de domínio (RDAP, DNS, certificados e reput
 O aplicativo inclui um diretório educativo de pesquisas públicas sobre Pegasus (NSO Group), Predator (Intellexa/Cytrox), FinFisher/FinSpy, Hacking Team/Remote Control System e Candiru, além de fontes públicas de CISA, UK NCSC, Citizen Lab, Amnesty Security Lab, Google Threat Analysis Group, EFF, Apple e Access Now.
 
 Este diretório não distribui vazamentos, binários, payloads, exploits, credenciais, kits de intrusão nem software de vigilância. O objetivo é estudar contexto histórico, relatórios técnicos publicados, indicadores defensivos e orientações de proteção. Não há execução de spyware nem acesso a dispositivos de terceiros.
+
+
+## Publicação e teste do Worker
+- No painel Cloudflare, crie ou abra o Worker, cole o conteúdo de `worker.js` e publique.
+- Cadastre `GEMINI_API_KEY` e `BLACK_ACCESS_TOKEN) como **Secrets** (não como texto no código). Use uma chave Gemini própria e um token longo e exclusivo.
+- Em **Settings → Variables and Secrets → Bindings**, adicione um Rate Limiting binding com o nome exato `BLACK_RATE_LIMITER`. Configure uma regra conservadora por IP para o endpoint do Worker. O limite concreto depende das opções do plano Cloudflare; valide a regra no painel.
+- Publique novamente e teste no próprio BLACK com a URL HTTPS do Worker e o token correspondente.
+- Respostas esperadas: sem credenciais válidas, `401`; sem secrets no Worker, `503`; excesso conforme regra de rate limit, `429`; chamada válida, `200` com `reply`.
+- O rate limiting é opcional no código, mas recomendado antes de disponibilizar o endpoint. O token compartilhado no APK não substitui autenticação individual e pode ser extraído de aparelho comprometido.
