@@ -18,7 +18,9 @@ Não envie nenhuma dessas credenciais no chat nem as grave no GitHub. Se a chave
 
 ## Segurança e limites
 - O token de acesso reduz chamadas não autorizadas, mas não é autenticação forte de usuário: ele fica armazenado localmente no aparelho e pode ser extraído de um dispositivo comprometido.
-- Configure rate limiting e limites de uso/custos no Cloudflare e no Google AI Studio antes de disponibilizar o Worker publicamente.
+- O Worker limita o corpo bruto da requisição a 24 KB, valida o JSON e limita o tamanho do histórico enviado.
+- Para ativar limitação de chamadas por IP, crie no Cloudflare um **Rate Limiting binding** chamado `BLACK_RATE_LIMITER` e associe uma regra adequada ao seu plano. O Worker aplica esse binding quando ele está configurado; sem o binding, essa camada extra fica desativada.
+- Configure também limites de uso/custos no Cloudflare e no Google AI Studio antes de disponibilizar o Worker publicamente.
 - O CORS é aberto para permitir o WebView Android; a autorização é feita pelo token.
 - Não envie dados pessoais ou segredos em mensagens.
 - Use o BLACK para aprendizado e testes em sistemas próprios ou com autorização explícita.
