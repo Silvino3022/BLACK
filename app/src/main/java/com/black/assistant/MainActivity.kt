@@ -140,6 +140,10 @@ class MainActivity : Activity() {
                 else request.deny()
             }
         }
+        if (requestCode == notificationRequestCode) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            Toast.makeText(this, if (granted) "Notificações do BLACK autorizadas." else "Permissão de notificações não concedida.", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onDestroy() {
