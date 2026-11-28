@@ -21,12 +21,17 @@ export default {
     const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
     if (!supplied || supplied.length !== env.BLACK_ACCESS_TOKEN.length || supplied !== env.BLACK_ACCESS_TOKEN)
       return json({ error: "Unauthorized" }, 401);
+    if (env.BLACK_RATE_LIMITER) {
+      const key = request.headers.get("CF-Connecting-IP") || "unknown-client";
+      const result = await env.BLACK_RATE_LIMITER.limit({ key });
+      if (!result.success) return json({ error: "Rate limit exceeded. Try again later." }, 429);
+    }
     if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json")
       return json({ error: "Content-Type must be application/json" }, 415);
-    const declaredLength = Number(request.headers.get("Content-Length") || 0);
-    if (declaredLength > 12000) return json({ error: "Request too large" }, 413);
     try {
-      const body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).length > 24000) return json({ error: "Request too large" }, 413);
+      const body = JSON.parse(rawBody);
       let contents = [];
       if (Array.isArray(body?.messages)) {
         const messages = body.messages.slice(-12);
