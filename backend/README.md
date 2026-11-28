@@ -47,3 +47,20 @@ Este diretório não distribui vazamentos, binários, payloads, exploits, creden
 - Publique novamente e teste no próprio BLACK com a URL HTTPS do Worker e o token correspondente.
 - Respostas esperadas: sem credenciais válidas, `401`; sem secrets no Worker, `503`; excesso conforme regra de rate limit, `429`; chamada válida, `200` com `reply`.
 - O rate limiting é opcional no código, mas recomendado antes de disponibilizar o endpoint. O token compartilhado no APK não substitui autenticação individual e pode ser extraído de aparelho comprometido.
+
+
+## Hospedagem sem custo mensal — modo serverless
+
+Para o perfil de orçamento zero, a opção inicial documentada é Cloudflare Workers Free. Ela hospeda o Worker HTTPS do BLACK, mas **não fornece uma máquina virtual Linux**. Portanto, não executa Kali Linux, Sherlock, Termux, SSH ou ferramentas de sistema como se fosse uma VPS.
+
+A documentação oficial consultada informa para Workers Free até 100.000 requisições por dia e 10 ms de CPU por invocação. Esses limites podem mudar; confirme no painel antes de publicar. A cota, disponibilidade e eventual cobrança da API Gemini são independentes da hospedagem Cloudflare.
+
+### Ativação
+1. O titular da conta, com apoio de um responsável quando necessário, cria o Worker no painel Cloudflare.
+2. Publica o arquivo `backend/worker.js`.
+3. Cadastra `GEMINI_API_KEY` e `BLACK_ACCESS_TOKEN` como Secrets no painel.
+4. Configura rate limiting quando disponível no plano e verifica os limites de uso.
+5. Copia a URL HTTPS do Worker e configura-a no módulo BLACK CHAT.
+6. Testa a resposta no app. Não compartilhe secrets em mensagens, capturas de tela ou commits.
+
+O modo gratuito serverless é uma etapa inicial. Um servidor Linux persistente exigiria uma VPS/host Linux separado e não está provisionado neste repositório.
