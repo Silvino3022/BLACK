@@ -1,19 +1,24 @@
 # Backend Gemini do BLACK
 
-O APK não contém a chave Gemini. Este Worker recebe mensagens do app e chama a API Gemini no servidor.
+O APK conversa com este Worker, que chama o Gemini no servidor. Nenhuma chave de API é incluída no APK.
 
-## Implantação
-1. Crie um Worker no Cloudflare.
-2. Cole o conteúdo de `worker.js`.
-3. Cadastre a chave como secret do Worker com o nome `GEMINI_API_KEY` (não use variável pública e não cole a chave no app/repositório).
-4. Publique o Worker e copie a URL HTTPS.
-5. No BLACK, abra BLACK CHAT, cole a URL HTTPS e toque em SALVAR.
+## Configuração no Cloudflare
+1. Crie um Worker e publique o conteúdo de `worker.js`.
+2. Em **Settings → Variables and Secrets**, crie dois secrets:
+   - `GEMINI_API_KEY`: sua chave do Google AI Studio.
+   - `BLACK_ACCESS_TOKEN`: um token aleatório longo, criado por você. Não reutilize a chave Gemini.
+3. Publique novamente o Worker após cadastrar os secrets.
+4. Copie a URL HTTPS do Worker.
+5. No BLACK, abra BLACK CHAT, informe a URL e o mesmo token de acesso e toque em SALVAR.
 
-O endpoint esperado é `POST /api/chat` com JSON `{"message":"..." }`; a resposta é `{"reply":"..." }`.
+Não envie nenhuma dessas credenciais no chat nem as grave no GitHub. Se a chave Gemini já foi compartilhada, revogue-a e crie outra.
+
+## Endpoint
+`POST /api/chat` com `Authorization: Bearer <BLACK_ACCESS_TOKEN>` e JSON `{"message":"..." }`; resposta `{"reply":"..." }`.
 
 ## Segurança e limites
-- Não exponha a chave no APK, JavaScript, histórico ou repositório.
-- Restrinja uso e monitore consumo no painel do provedor; configure limites e alertas de cobrança.
-- Este exemplo é uma base de integração. Antes de uso público, acrescente autenticação, rate limiting, quotas por usuário e validação de origem.
+- O token de acesso reduz chamadas não autorizadas, mas não é autenticação forte de usuário: ele fica armazenado localmente no aparelho e pode ser extraído de um dispositivo comprometido.
+- Configure rate limiting e limites de uso/custos no Cloudflare e no Google AI Studio antes de disponibilizar o Worker publicamente.
+- O CORS é aberto para permitir o WebView Android; a autorização é feita pelo token.
 - Não envie dados pessoais ou segredos em mensagens.
-- O assistente deve ser usado apenas para aprendizado e sistemas próprios/autorizados.
+- Use o BLACK para aprendizado e testes em sistemas próprios ou com autorização explícita.
