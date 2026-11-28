@@ -1,24 +1,34 @@
-// BLACK Gemini proxy — deploy with Cloudflare Workers.
-// Configure GEMINI_API_KEY as a Worker secret; never place it in the APK.
+// BLACK Gemini proxy — Cloudflare Workers.
+// Configure GEMINI_API_KEY and BLACK_ACCESS_TOKEN as Worker secrets.
+// Never put either secret in the APK or repository.
+const jsonHeaders = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+};
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: jsonHeaders });
+}
 export default {
   async fetch(request, env) {
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Content-Type": "application/json"
-    };
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
     const url = new URL(request.url);
-    if (url.pathname !== "/api/chat" || request.method !== "POST")
-      return new Response(JSON.stringify({ error: "Not found" }), { status: 404, headers: cors });
-    if (!env.GEMINI_API_KEY)
-      return new Response(JSON.stringify({ error: "Server key not configured" }), { status: 503, headers: cors });
+    if (url.pathname !== "/api/chat" || request.method !== "POST") return json({ error: "Not found" }, 404);
+    if (!env.GEMINI_API_KEY || !env.BLACK_ACCESS_TOKEN) return json({ error: "Backend secrets not configured" }, 503);
+    const auth = request.headers.get("Authorization") || "";
+    const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (!supplied || supplied.length !== env.BLACK_ACCESS_TOKEN.length || supplied !== env.BLACK_ACCESS_TOKEN)
+      return json({ error: "Unauthorized" }, 401);
+    if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json")
+      return json({ error: "Content-Type must be application/json" }, 415);
+    const declaredLength = Number(request.headers.get("Content-Length") || 0);
+    if (declaredLength > 12000) return json({ error: "Request too large" }, 413);
     try {
       const body = await request.json();
-      const message = typeof body.message === "string" ? body.message.trim() : "";
-      if (!message || message.length > 6000)
-        return new Response(JSON.stringify({ error: "Invalid message" }), { status: 400, headers: cors });
+      const message = typeof body?.message === "string" ? body.message.trim() : "";
+      if (!message || message.length > 6000) return json({ error: "Invalid message" }, 400);
       const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
@@ -29,11 +39,11 @@ export default {
         })
       });
       const result = await upstream.json();
-      if (!upstream.ok) return new Response(JSON.stringify({ error: "Gemini request failed" }), { status: 502, headers: cors });
+      if (!upstream.ok) return json({ error: "Gemini request failed", providerStatus: upstream.status }, 502);
       const reply = result.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "Não recebi uma resposta.";
-      return new Response(JSON.stringify({ reply }), { headers: cors });
+      return json({ reply });
     } catch {
-      return new Response(JSON.stringify({ error: "Invalid request" }), { status: 400, headers: cors });
+      return json({ error: "Invalid request or upstream unavailable" }, 400);
     }
   }
 };
