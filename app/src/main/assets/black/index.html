@@ -1,42 +1,34 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080808"><title>BLACK</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080808"><title>BLACK</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#080808;color:#f5eeee;font:16px system-ui,sans-serif}
-header{padding:22px 18px;background:#10090a;border-bottom:1px solid #572028}
-h1{margin:0;color:#ff3038;letter-spacing:8px;font-size:30px}
-small{color:#b69b9d;letter-spacing:2px}.wrap{padding:16px;max-width:800px;margin:auto}
-.core{height:190px;border:1px solid #8b1e2b;border-radius:18px;background:radial-gradient(circle,#4d0710,#10090a 70%);display:grid;place-items:center;margin:15px 0}
-.core b{color:#ff3038;font-size:30px;letter-spacing:9px;text-shadow:0 0 20px #f23}
-.card{background:#151010;border:1px solid #4a2026;border-radius:14px;padding:16px;margin:13px 0}
-h2{font-size:13px;letter-spacing:2px;color:#ff7177}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-button,input{border:1px solid #762431;border-radius:10px;background:#190c0e;color:white;padding:12px;font:inherit}
-button{background:#940c20}.tile{text-align:left;background:#1b1012}input{width:100%;margin:7px 0}
-#log{min-height:80px;white-space:pre-wrap;color:#ffb3b6}.muted{color:#bbaeb0;font-size:13px;line-height:1.5}
-</style></head>
-<body><header><h1>BLACK</h1><small>PERSONAL INTELLIGENCE SYSTEM</small></header>
-<main class="wrap">
-<div class="core"><b>BLACK</b></div>
+:root{--bg:#080808;--panel:#151010;--line:#55232a;--red:#ff3038;--muted:#bbaeb0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#310a10,#080808 55%);color:#f5eeee;font:15px system-ui}header{position:sticky;top:0;background:#090909ef;padding:16px;border-bottom:1px solid var(--line);z-index:2}h1{margin:0;color:var(--red);letter-spacing:8px;font-size:30px}header small{color:#c39b9f;letter-spacing:2px}.wrap{padding:14px;max-width:900px;margin:auto}.hero{height:155px;border:1px solid #8b1e2b;border-radius:18px;background:radial-gradient(circle,#4d0710,#10090a 70%);display:grid;place-items:center;margin:10px 0}.hero b{font-size:30px;letter-spacing:9px;color:#ff3038;text-shadow:0 0 20px #f23}.card{background:linear-gradient(145deg,#1b1213,#100e0e);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}h2{font-size:13px;letter-spacing:2px;color:#ff7177;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}button,input,select{border:1px solid #762431;border-radius:10px;background:#190c0e;color:white;padding:11px;font:inherit}button{background:#850d20}.tile{text-align:left;background:#1b1012}input{width:100%;margin:6px 0}.muted{color:var(--muted);font-size:12px;line-height:1.5}.row{display:flex;gap:7px;flex-wrap:wrap}.row input{flex:1;min-width:140px}.log{white-space:pre-wrap;min-height:60px;color:#ffc0c4;background:#0b0909;padding:10px;border-radius:9px}.item{padding:10px 0;border-bottom:1px solid #382025}.item a{color:#ff9ba0;text-decoration:none}.item small{display:block;color:var(--muted)}.task{display:flex;align-items:center;gap:8px;padding:8px 0}.task span{flex:1}.task.done span{text-decoration:line-through;color:#888}.badge{display:inline-block;border:1px solid #69313a;padding:4px 8px;border-radius:20px;color:#efb9bd;font-size:11px}
+</style></head><body><header><h1>BLACK</h1><small>PERSONAL INTELLIGENCE SYSTEM • ANDROID</small></header><main class="wrap">
+<div class="hero"><b>BLACK</b></div>
 <section class="card"><h2>PAINEL DE CONTROLE</h2><div class="grid">
-<button class="tile" onclick="reply('Assistente local pronto. A conexão com IA ainda precisa de backend seguro.')">◉ ASSISTENTE</button>
-<button class="tile" onclick="reply('As informações detalhadas do Android exigem módulos nativos adicionais.')">▣ SISTEMA</button>
-<button class="tile" onclick="reply('O módulo de tarefas está previsto para uma próxima etapa.')">✓ TAREFAS</button>
-<button class="tile" onclick="reply('Use somente fontes públicas e pesquisas autorizadas.')">⌕ OSINT SEGURO</button>
+<button class="tile" onclick="go('chat')">◉ BLACK CHAT</button><button class="tile" onclick="go('voice')">🎙 BLACK VOICE</button>
+<button class="tile" onclick="go('system')">▣ BLACK SYSTEM</button><button class="tile" onclick="go('tasks')">✓ BLACK TASKS</button>
+<button class="tile" onclick="go('linux')">⌘ BLACK LINUX</button><button class="tile" onclick="go('osint')">⌕ BLACK OSINT</button>
 </div></section>
-<section class="card"><h2>BLACK LINUX / TERMINAL</h2>
-<p>Abra o Termux instalado no seu Android. Os comandos são executados no próprio Termux e ficam sob seu controle.</p>
-<button onclick="openTermux()">ABRIR TERMINAL TER﻿MUX</button>
-<p class="muted">Esta integração apenas abre o aplicativo Termux. O BLACK ainda não executa comandos por conta própria nem instala ferramentas automaticamente. Revise cada comando antes de executá-lo.</p>
-</section>
-<section class="card"><h2>BLACK CHAT</h2><div id="log">BLACK inicializado. Olá!</div>
-<input id="message" placeholder="Digite sua mensagem"><button onclick="send()">ENVIAR</button></section>
-<section class="card"><h2>STATUS</h2><p>Interface Android local com atalho para Termux.</p>
-<p>Gemini, voz, automações e módulos OSINT ainda não estão conectados nesta versão.</p></section>
-</main>
-<script>
+<section class="card" id="chat"><h2>BLACK CHAT</h2><div id="log" class="log">BLACK inicializado. Sou seu assistente local demonstrativo.</div><div class="row"><input id="msg" placeholder="Digite para BLACK"><button onclick="send()">ENVIAR</button></div><p class="muted">Gemini ainda não conectado. Para IA real é necessário configurar um backend seguro; não cole chaves de API aqui.</p></section>
+<section class="card" id="voice"><h2>BLACK VOICE</h2><div class="row"><button onclick="listen()">🎙 FALAR</button><button onclick="say('Olá. BLACK está pronto.')">🔊 TESTAR VOZ</button><button onclick="speechSynthesis.cancel()">PARAR</button></div><p id="voiceStatus" class="muted">O reconhecimento depende do suporte do Android/WebView e pode exigir internet. Não há escuta permanente em segundo plano.</p></section>
+<section class="card" id="system"><h2>BLACK SYSTEM</h2><p id="battery">Bateria: verificando...</p><p id="platform">Plataforma: Android</p><p id="net">Conexão: verificando...</p><p class="muted">O Android limita as informações disponíveis a páginas web; não há acesso irrestrito ao aparelho.</p></section>
+<section class="card" id="tasks"><h2>BLACK TASKS</h2><div class="row"><input id="task" placeholder="Nova tarefa"><button onclick="addTask()">ADICIONAR</button></div><div id="tasksList"></div></section>
+<section class="card" id="linux"><h2>BLACK LINUX / TERMUX</h2><button onclick="openTermux()">ABRIR TERMUX</button><p class="muted">Este botão abre o app Termux. O BLACK não executa comandos arbitrários nem instala ferramentas automaticamente. Use somente ambientes e sistemas seus ou autorizados.</p><div class="item"><a href="https://termux.dev/">Termux — site oficial</a></div><div class="item"><a href="https://www.kali.org/docs/">Kali Linux — documentação</a></div></section>
+<section class="card" id="osint"><h2>BLACK OSINT • OSINT4ALL</h2><p class="muted">Catálogo de recursos e links públicos. Use apenas para pesquisa legítima e auditoria autorizada; não para rastrear pessoas ou obter dados privados.</p><input id="filter" placeholder="Filtrar recursos..." oninput="renderCatalog()"><div id="catalog"><span class="badge">Carregando catálogo...</span></div></section>
+<section class="card"><h2>BLACK ALERTS / SECURITY / MEMORY</h2><p class="muted">Módulos planejados. Alertas do sistema, memória configurável e armazenamento protegido ainda não foram implementados nesta versão.</p></section>
+</main><script>
+function go(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}
 function reply(t){document.getElementById('log').textContent=t}
-function openTermux(){if(window.BlackAndroid){BlackAndroid.openTermux()}else{reply('Este recurso funciona na versão Android instalada do BLACK.')}}
-function send(){let e=document.getElementById('message'),v=e.value.trim();if(!v)return;reply('Você: '+v+'\nBLACK: Recebi sua mensagem. A integração com IA será adicionada por um backend seguro.');e.value=''}
+function send(){let e=document.getElementById('msg'),v=e.value.trim();if(!v)return;reply('Você: '+v+'\nBLACK: Recebi sua mensagem. A IA Gemini ainda precisa ser ligada a um backend seguro.');e.value=''}
+function say(t){if(!('speechSynthesis'in window))return;let u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}
+function listen(){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){document.getElementById('voiceStatus').textContent='Reconhecimento de voz não disponível neste WebView.';return}let r=new R();r.lang='pt-BR';r.onresult=e=>{let t=e.results[0][0].transcript;document.getElementById('msg').value=t;send()};r.onerror=()=>document.getElementById('voiceStatus').textContent='Não foi possível acessar o microfone.';r.start();document.getElementById('voiceStatus').textContent='Ouvindo uma solicitação...'}
+function openTermux(){if(window.BlackAndroid)BlackAndroid.openTermux();else reply('Abra esta função na versão Android instalada.')}
+let tasks=JSON.parse(localStorage.getItem('black_tasks')||'[]');
+function saveTasks(){localStorage.setItem('black_tasks',JSON.stringify(tasks));renderTasks()}
+function addTask(){let e=document.getElementById('task'),v=e.value.trim();if(v){tasks.push({text:v,done:false});e.value='';saveTasks()}}
+function renderTasks(){let root=document.getElementById('tasksList');root.innerHTML='';tasks.forEach((t,i)=>{let d=document.createElement('div');d.className='task'+(t.done?' done':'');let c=document.createElement('input');c.type='checkbox';c.checked=t.done;c.style.width='auto';c.onchange=()=>{tasks[i].done=c.checked;saveTasks()};let s=document.createElement('span');s.textContent=t.text;let b=document.createElement('button');b.textContent='×';b.onclick=()=>{tasks.splice(i,1);saveTasks()};d.append(c,s,b);root.append(d)})}
+let data=[];fetch('catalog.json').then(r=>r.json()).then(x=>{data=x;renderCatalog()}).catch(()=>document.getElementById('catalog').textContent='Catálogo indisponível.');
+function renderCatalog(){let q=(document.getElementById('filter').value||'').toLowerCase();let root=document.getElementById('catalog');root.innerHTML='';data.filter(x=>(x.name+' '+x.category).toLowerCase().includes(q)).forEach(x=>{let d=document.createElement('div');d.className='item';let a=document.createElement('a');a.href=x.url;a.textContent=x.name+' ↗';a.onclick=e=>{e.preventDefault();if(window.BlackAndroid)BlackAndroid.openExternal(x.url)};let s=document.createElement('small');s.textContent=x.category;d.append(a,s);root.append(d)});if(!root.children.length)root.textContent='Nenhum recurso encontrado.'}
+renderTasks();
+try{if(navigator.getBattery)navigator.getBattery().then(b=>document.getElementById('battery').textContent='Bateria: '+Math.round(b.level*100)+'%'+(b.charging?' • carregando':''));else document.getElementById('battery').textContent='Bateria: API não disponível'}catch(e){document.getElementById('battery').textContent='Bateria: indisponível'}
+document.getElementById('net').textContent='Conexão: '+(navigator.onLine?'online':'offline');
 </script></body></html>
