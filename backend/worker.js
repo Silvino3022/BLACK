@@ -27,14 +27,29 @@ export default {
     if (declaredLength > 12000) return json({ error: "Request too large" }, 413);
     try {
       const body = await request.json();
-      const message = typeof body?.message === "string" ? body.message.trim() : "";
-      if (!message || message.length > 6000) return json({ error: "Invalid message" }, 400);
+      let contents = [];
+      if (Array.isArray(body?.messages)) {
+        const messages = body.messages.slice(-12);
+        for (const item of messages) {
+          const role = item?.role === "assistant" ? "model" : item?.role === "user" ? "user" : null;
+          const text = typeof item?.text === "string" ? item.text.trim() : "";
+          if (!role || !text || text.length > 6000) return json({ error: "Invalid conversation message" }, 400);
+          contents.push({ role, parts: [{ text }] });
+        }
+      } else {
+        const message = typeof body?.message === "string" ? body.message.trim() : "";
+        if (!message || message.length > 6000) return json({ error: "Invalid message" }, 400);
+        contents = [{ role: "user", parts: [{ text: message }] }];
+      }
+      if (!contents.length || contents[contents.length - 1].role !== "user") return json({ error: "Last message must be from user" }, 400);
+      const totalChars = contents.reduce((sum, item) => sum + item.parts[0].text.length, 0);
+      if (totalChars > 18000) return json({ error: "Conversation too large" }, 413);
       const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: "Você é BLACK, um assistente útil que responde em português brasileiro. Ajude com aprendizado, programação e segurança defensiva em sistemas próprios ou autorizados. Não ajude a invadir sistemas, rastrear pessoas ou acessar dados privados." }] },
-          contents: [{ role: "user", parts: [{ text: message }] }],
+          systemInstruction: { parts: [{ text: "Você é BLACK, um assistente útil que responde em português brasileiro. Use o histórico recente para manter o contexto. Ajude com aprendizado, programação e segurança defensiva em sistemas próprios ou autorizados. Não ajude a invadir sistemas, rastrear pessoas ou acessar dados privados." }] },
+          contents,
           generationConfig: { temperature: 0.7, maxOutputTokens: 900 }
         })
       });
