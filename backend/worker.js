@@ -15,7 +15,7 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
     const url = new URL(request.url);
-    if (!["/api/chat", "/api/shop-script", "/api/shop-products"].includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404);
+    if (!["/api/chat", "/api/shop-script", "/api/shop-products", "/api/shop-voice"].includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404);
     if (!env.GEMINI_API_KEY || !env.BLACK_ACCESS_TOKEN) return json({ error: "Backend secrets not configured" }, 503);
     const auth = request.headers.get("Authorization") || "";
     const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -61,6 +61,29 @@ export default {
           return json({ error: "A Shopee recusou a consulta. Verifique se sua Open API está liberada e se as credenciais estão corretas.", details: data.errors || undefined }, 502);
         const offers = data.data?.productOfferV2;
         return json({ products: offers?.nodes || [], hasNextPage: !!offers?.pageInfo?.hasNextPage, keyword });
+      }
+      if (url.pathname === "/api/shop-voice") {
+        const text = typeof body?.text === "string" ? body.text.trim().slice(0, 4500) : "";
+        if (!text) return json({ error: "Informe o texto da narração." }, 400);
+        const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "Leia em português brasileiro, com voz natural, clara, animada e ritmo de anúncio curto. Leia somente o texto a seguir, sem acrescentar palavras: " + text }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+            }
+          })
+        });
+        const result = await upstream.json();
+        if (!upstream.ok) return json({ error: "Falha ao gerar narração com Gemini TTS.", providerStatus: upstream.status, details: result.error?.message || undefined }, 502);
+        const encoded = result.candidates?.[0]?.content?.parts?.find(part => part.inlineData?.data)?.inlineData?.data;
+        if (!encoded) return json({ error: "Gemini TTS não retornou áudio." }, 502);
+        const binary = atob(encoded);
+        const audio = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) audio[i] = binary.charCodeAt(i);
+        return new Response(audio, { status: 200, headers: { ...jsonHeaders, "Content-Type": "audio/wav", "Content-Disposition": "inline; filename=black-shop-voice.wav" } });
       }
       if (url.pathname === "/api/shop-script") {
         const productUrl = typeof body?.productUrl === "string" ? body.productUrl.trim() : "";
