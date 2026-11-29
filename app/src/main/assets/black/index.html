@@ -133,13 +133,13 @@ async function renderProductVideo(fileOverride=null,titleOverride='',voiceOverri
    const idx=Math.min(lines.length-1,Math.floor(progress*lines.length));ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';
    const words=lines[idx].split(' ');let row='',y=h-320;for(const word of words){const test=row?row+' '+word:word;if(ctx.measureText(test).width>630){ctx.fillText(row,42,y);row=word;y+=54}else row=test}if(row)ctx.fillText(row,42,y);
    ctx.fillStyle='#ffc0c4';ctx.font='26px sans-serif';ctx.fillText('Confira o link de afiliado',42,h-90);
-   frame++;if(frame<=total)requestAnimationFrame(draw);else setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop()},150);
+   frame++;if(frame<=total)setTimeout(draw,1000/fps);else setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop()},150);
   }
   recorder.start(250);
   const source=audioCtx.createBufferSource();source.buffer=audioBuffer;source.connect(audioDestination);source.connect(audioCtx.destination);
   await audioCtx.resume();source.start();
   document.getElementById('productPreview').style.display='none';document.getElementById('productDownload').style.display='none';
-  requestAnimationFrame(draw);return renderPromise;
+  draw();return renderPromise;
  }catch(e){if(rejectRender)rejectRender(e);status.textContent='Não foi possível renderizar: '+(e.message||'erro desconhecido');if(audioCtx&&audioCtx.state!=='closed')audioCtx.close();URL.revokeObjectURL(url);throw e}
 }
 function googleSearch(){const q=(document.getElementById('googleQuery').value||'').trim();if(!q)return;const u='https://www.google.com/search?q='+encodeURIComponent(q);if(window.BlackAndroid)BlackAndroid.openExternal(u);else window.open(u,'_blank','noopener')}function go(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}function reply(t){document.getElementById('log').textContent=t}
