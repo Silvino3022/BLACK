@@ -89,22 +89,24 @@ class MainActivity : Activity() {
             if (encoded.isBlank() || !dataUrl.startsWith("data:video/")) return "Arquivo WebM inválido."
             val safeName = requestedName.replace(Regex("[^A-Za-z0-9_-]"), "_").take(50).ifBlank { "black-shop-video" } + ".mp4"
             Thread {
-                var input: File? = null
-                var output: File? = null
+                var inputFile: File? = null
+                var outputFile: File? = null
                 try {
                     val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                    input = File(cacheDir, "black-input-" + System.currentTimeMillis() + ".webm")
-                    input.writeBytes(bytes)
-                    output = File(cacheDir, "black-output-" + System.currentTimeMillis() + ".mp4")
+                    val sourceFile = File(cacheDir, "black-input-" + System.currentTimeMillis() + ".webm")
+                    val targetFile = File(cacheDir, "black-output-" + System.currentTimeMillis() + ".mp4")
+                    inputFile = sourceFile
+                    outputFile = targetFile
+                    sourceFile.writeBytes(bytes)
                     runOnUiThread {
                         try {
                             val listener = object : Transformer.Listener {
                                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                                     Thread {
                                         try {
-                                            val message = publishMp4(output!!, safeName)
-                                            output.delete()
-                                            input?.delete()
+                                            val message = publishMp4(targetFile, safeName)
+                                            targetFile.delete()
+                                            sourceFile.delete()
                                             notifyMp4Export(message, true)
                                         } catch (error: Exception) {
                                             notifyMp4Export("Falha ao salvar MP4: " + (error.message ?: "erro"), false)
@@ -113,8 +115,8 @@ class MainActivity : Activity() {
                                 }
 
                                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                                    input?.delete()
-                                    output?.delete()
+                                    sourceFile.delete()
+                                    targetFile.delete()
                                     notifyMp4Export("Falha na conversão MP4: " + (exportException.message ?: "codec não suportado neste aparelho"), false)
                                 }
                             }
@@ -123,16 +125,16 @@ class MainActivity : Activity() {
                                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                                 .addListener(listener)
                                 .build()
-                                .start(MediaItem.fromUri(Uri.fromFile(input)), output!!.absolutePath)
+                                .start(MediaItem.fromUri(Uri.fromFile(sourceFile)), targetFile.absolutePath)
                         } catch (error: Exception) {
-                            input?.delete()
-                            output?.delete()
+                            sourceFile.delete()
+                            targetFile.delete()
                             notifyMp4Export("Não foi possível iniciar a conversão: " + (error.message ?: "erro"), false)
                         }
                     }
                 } catch (error: Exception) {
-                    input?.delete()
-                    output?.delete()
+                    inputFile?.delete()
+                    outputFile?.delete()
                     notifyMp4Export("Erro ao preparar o vídeo: " + (error.message ?: "erro"), false)
                 }
             }.start()
