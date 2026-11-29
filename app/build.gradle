@@ -3,6 +3,13 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def releaseStoreFile = System.getenv('BLACK_RELEASE_STORE_FILE')
+def releaseStorePassword = System.getenv('BLACK_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = System.getenv('BLACK_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('BLACK_RELEASE_KEY_PASSWORD')
+def hasReleaseSigning = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+    .every { it != null && !it.isEmpty() }
+
 android {
     namespace 'com.black.assistant'
     compileSdk 35
@@ -15,6 +22,25 @@ android {
         versionName '2.4.0'
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -22,6 +48,14 @@ android {
 
     kotlinOptions {
         jvmTarget = '17'
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'assembleRelease' && !hasReleaseSigning) {
+        task.doFirst {
+            throw new GradleException('Release signing secrets are not configured. Refusing to build an unsigned release APK.')
+        }
     }
 }
 
