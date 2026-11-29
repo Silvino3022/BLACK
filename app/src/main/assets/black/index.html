@@ -91,14 +91,14 @@ let productRenderImage=null;
 async function renderProductVideo(fileOverride=null,titleOverride='',voiceOverride=''){
  let resolveRender,rejectRender;const renderPromise=new Promise((resolve,reject)=>{resolveRender=resolve;rejectRender=reject});
  const input=document.getElementById('renderImage'),file=fileOverride||(input.files&&input.files[0]),status=document.getElementById('renderStatus');
- if(!file){status.textContent='Selecione uma foto real do produto.';return}
- if(!file.type.startsWith('image/')){status.textContent='O arquivo precisa ser uma imagem.';return}
- if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream||!window.AudioContext){status.textContent='Este WebView não oferece gravação de vídeo com áudio. Atualize o Android System WebView/Chrome.';return}
+ if(!file){status.textContent='Selecione uma foto real do produto.';throw new Error('Foto do produto não selecionada.')}
+ if(!file.type.startsWith('image/')){status.textContent='O arquivo precisa ser uma imagem.';throw new Error('O arquivo não é uma imagem.')}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream||!window.AudioContext){status.textContent='Este WebView não oferece gravação de vídeo com áudio. Atualize o Android System WebView/Chrome.';throw new Error('Gravação não suportada neste WebView.')}
  const endpoint=localStorage.getItem(backendStore),token=localStorage.getItem(tokenStore);
- if(!endpoint||!token){status.textContent='Configure o backend HTTPS e o token BLACK na seção BLACK CHAT.';return}
+ if(!endpoint||!token){status.textContent='Configure o backend HTTPS e o token BLACK na seção BLACK CHAT.';throw new Error('Backend HTTPS e token BLACK não configurados.')}
  const title=(titleOverride||document.getElementById('renderTitle').value||'Confira este produto').slice(0,90);
  const voice=(voiceOverride||document.getElementById('renderVoiceover').value||'').trim().slice(0,2500);
- if(!voice){status.textContent='Carregue um roteiro com texto de narração antes de renderizar.';return}
+ if(!voice){status.textContent='Carregue um roteiro com texto de narração antes de renderizar.';throw new Error('Texto de narração vazio.')}
  const url=URL.createObjectURL(file),img=new Image(),canvas=document.getElementById('productCanvas'),ctx=canvas.getContext('2d');
  status.textContent='Gerando narração em português brasileiro...';
  let audioCtx;
@@ -140,7 +140,7 @@ async function renderProductVideo(fileOverride=null,titleOverride='',voiceOverri
   await audioCtx.resume();source.start();
   document.getElementById('productPreview').style.display='none';document.getElementById('productDownload').style.display='none';
   requestAnimationFrame(draw);return renderPromise;
- }catch(e){if(rejectRender)rejectRender(e);status.textContent='Não foi possível renderizar: '+(e.message||'erro desconhecido');if(audioCtx&&audioCtx.state!=='closed')audioCtx.close();URL.revokeObjectURL(url)}
+ }catch(e){if(rejectRender)rejectRender(e);status.textContent='Não foi possível renderizar: '+(e.message||'erro desconhecido');if(audioCtx&&audioCtx.state!=='closed')audioCtx.close();URL.revokeObjectURL(url);throw e}
 }
 function googleSearch(){const q=(document.getElementById('googleQuery').value||'').trim();if(!q)return;const u='https://www.google.com/search?q='+encodeURIComponent(q);if(window.BlackAndroid)BlackAndroid.openExternal(u);else window.open(u,'_blank','noopener')}function go(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}function reply(t){document.getElementById('log').textContent=t}
 const backendStore='black_backend_url',tokenStore='black_access_token';
