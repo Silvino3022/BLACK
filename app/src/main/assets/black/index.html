@@ -61,30 +61,42 @@ function exportShopScripts(){if(!shopScripts.length){alert('Ainda não há rotei
 refreshShopCount();
 
 let productRenderImage=null;
-function renderProductVideo(){
+async function renderProductVideo(){
  const input=document.getElementById('renderImage'),file=input.files&&input.files[0],status=document.getElementById('renderStatus');
  if(!file){status.textContent='Selecione uma foto real do produto.';return}
  if(!file.type.startsWith('image/')){status.textContent='O arquivo precisa ser uma imagem.';return}
- if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Este WebView não oferece gravação de vídeo. Atualize o Android System WebView/Chrome.';return}
- const img=new Image(),url=URL.createObjectURL(file),canvas=document.getElementById('productCanvas'),ctx=canvas.getContext('2d');
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream||!window.AudioContext){status.textContent='Este WebView não oferece gravação de vídeo com áudio. Atualize o Android System WebView/Chrome.';return}
+ const endpoint=localStorage.getItem(backendStore),token=localStorage.getItem(tokenStore);
+ if(!endpoint||!token){status.textContent='Configure o backend HTTPS e o token BLACK na seção BLACK CHAT.';return}
  const title=(document.getElementById('renderTitle').value||'Confira este produto').slice(0,90);
- const voice=(document.getElementById('renderVoiceover').value||'').slice(0,2500);
- status.textContent='Preparando vídeo vertical...';
- img.onload=()=>{
-  const stream=canvas.captureStream(30),chunks=[];
-  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
-  let recorder;try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)}catch(e){status.textContent='Não foi possível iniciar o renderizador: '+e.message;URL.revokeObjectURL(url);return}
+ const voice=(document.getElementById('renderVoiceover').value||'').trim().slice(0,2500);
+ if(!voice){status.textContent='Carregue um roteiro com texto de narração antes de renderizar.';return}
+ const url=URL.createObjectURL(file),img=new Image(),canvas=document.getElementById('productCanvas'),ctx=canvas.getContext('2d');
+ status.textContent='Gerando narração em português brasileiro...';
+ let audioCtx;
+ try{
+  audioCtx=new AudioContext();
+  const response=await fetch(endpoint+'/api/shop-voice',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({text:voice})});
+  if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.error||'Falha ao gerar narração (HTTP '+response.status+')')}
+  const audioBytes=await response.arrayBuffer(),audioBuffer=await audioCtx.decodeAudioData(audioBytes.slice(0));
+  status.textContent='Narração pronta. Montando vídeo e legendas...';
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Não foi possível abrir a foto do produto.'));img.src=url});
+  const canvasStream=canvas.captureStream(30),audioDestination=audioCtx.createMediaStreamDestination();
+  const combined=new MediaStream([...canvasStream.getVideoTracks(),...audioDestination.stream.getAudioTracks()]);
+  const chunks=[],mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  const recorder=new MediaRecorder(combined,mime?{mimeType:mime}:undefined);
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>{status.textContent='Falha durante a gravação do vídeo.'};
   recorder.onstop=()=>{
    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'}),out=URL.createObjectURL(blob),video=document.getElementById('productPreview'),link=document.getElementById('productDownload');
-   video.src=out;video.style.display='block';link.href=out;link.style.display='inline-block';link.textContent='BAIXAR VÍDEO ('+Math.round(blob.size/1024)+' KB)';status.textContent='Vídeo renderizado. Formato WebM, sem áudio incorporado. A narração está no roteiro abaixo para gravação ou TTS.';
-   stream.getTracks().forEach(t=>t.stop());URL.revokeObjectURL(url);
+   video.src=out;video.style.display='block';link.href=out;link.style.display='inline-block';link.textContent='BAIXAR VÍDEO COM NARRAÇÃO ('+Math.round(blob.size/1024)+' KB)';
+   status.textContent='Vídeo renderizado com narração e legendas. Formato WebM; ainda não é MP4.';
+   combined.getTracks().forEach(t=>t.stop());audioCtx.close();URL.revokeObjectURL(url);
   };
   const lines=[title,'Veja os detalhes deste produto','Confira as informações e o preço no link','Aproveite e confira na Shopee'];
-  const duration=12,fps=30,total=duration*fps;let frame=0;
+  const fps=30,total=Math.max(1,Math.ceil(audioBuffer.duration*fps));let frame=0;
   function draw(){
-   const w=canvas.width,h=canvas.height,progress=frame/total;
+   const w=canvas.width,h=canvas.height,progress=Math.min(1,frame/total);
    ctx.fillStyle='#120d0e';ctx.fillRect(0,0,w,h);
    const scale=1.04+progress*.16,iw=img.width,ih=img.height,base=Math.max(w/iw,h/ih)*.72,sw=iw*base*scale,sh=ih*base*scale;
    ctx.save();ctx.beginPath();ctx.rect(0,70,w,h-360);ctx.clip();ctx.drawImage(img,(w-sw)/2,(h-430-sh)/2,sw,sh);ctx.restore();
@@ -93,12 +105,14 @@ function renderProductVideo(){
    const idx=Math.min(lines.length-1,Math.floor(progress*lines.length));ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';
    const words=lines[idx].split(' ');let row='',y=h-320;for(const word of words){const test=row?row+' '+word:word;if(ctx.measureText(test).width>630){ctx.fillText(row,42,y);row=word;y+=54}else row=test}if(row)ctx.fillText(row,42,y);
    ctx.fillStyle='#ffc0c4';ctx.font='26px sans-serif';ctx.fillText('Confira o link de afiliado',42,h-90);
-   frame++;if(frame<=total)requestAnimationFrame(draw);else recorder.stop();
+   frame++;if(frame<=total)requestAnimationFrame(draw);else setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop()},150);
   }
-  recorder.start();document.getElementById('productPreview').style.display='none';document.getElementById('productDownload').style.display='none';requestAnimationFrame(draw);
- };
- img.onerror=()=>{status.textContent='Não foi possível abrir essa imagem.';URL.revokeObjectURL(url)};
- img.src=url;
+  recorder.start(250);
+  const source=audioCtx.createBufferSource();source.buffer=audioBuffer;source.connect(audioDestination);source.connect(audioCtx.destination);
+  await audioCtx.resume();source.start();
+  document.getElementById('productPreview').style.display='none';document.getElementById('productDownload').style.display='none';
+  requestAnimationFrame(draw);
+ }catch(e){status.textContent='Não foi possível renderizar: '+(e.message||'erro desconhecido');if(audioCtx&&audioCtx.state!=='closed')audioCtx.close();URL.revokeObjectURL(url)}
 }
 function googleSearch(){const q=(document.getElementById('googleQuery').value||'').trim();if(!q)return;const u='https://www.google.com/search?q='+encodeURIComponent(q);if(window.BlackAndroid)BlackAndroid.openExternal(u);else window.open(u,'_blank','noopener')}function go(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}function reply(t){document.getElementById('log').textContent=t}
 const backendStore='black_backend_url',tokenStore='black_access_token';
