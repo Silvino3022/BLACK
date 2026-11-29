@@ -40,7 +40,7 @@ export default {
         const page = Math.max(1, Math.min(10, Number.parseInt(body?.page, 10) || 1));
         const limit = Math.max(1, Math.min(50, Number.parseInt(body?.limit, 10) || 30));
         const graph = {
-          query: "query { productOfferV2(keyword: \"" + keyword.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\", page: " + page + ", limit: " + limit + ") { nodes { itemId productName imageUrl priceMin priceMax commissionRate commission sales shopName productLink } pageInfo { hasNextPage } } }"
+          query: "query { productOfferV2(keyword: \"" + keyword.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\", listType: 1, sortType: 5, page: " + page + ", limit: " + limit + ") { nodes { itemId productName imageUrl priceMin priceMax commissionRate commission sales ratingStar shopName productLink offerLink } pageInfo { hasNextPage } } }"
         };
         const bodyText = JSON.stringify(graph);
         const timestamp = Math.floor(Date.now() / 1000).toString();
