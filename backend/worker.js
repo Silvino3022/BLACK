@@ -15,7 +15,7 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
     const url = new URL(request.url);
-    if (url.pathname !== "/api/chat" || request.method !== "POST") return json({ error: "Not found" }, 404);
+    if (!["/api/chat", "/api/shop-script"].includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404);
     if (!env.GEMINI_API_KEY || !env.BLACK_ACCESS_TOKEN) return json({ error: "Backend secrets not configured" }, 503);
     const auth = request.headers.get("Authorization") || "";
     const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -32,6 +32,72 @@ export default {
       const rawBody = await request.text();
       if (new TextEncoder().encode(rawBody).length > 24000) return json({ error: "Request too large" }, 413);
       const body = JSON.parse(rawBody);
+      if (url.pathname === "/api/shop-script") {
+        const productUrl = typeof body?.productUrl === "string" ? body.productUrl.trim() : "";
+        let parsedUrl;
+        try { parsedUrl = new URL(productUrl); } catch { return json({ error: "Envie um link válido de produto Shopee Brasil." }, 400); }
+        const host = parsedUrl.hostname.toLowerCase();
+        if (parsedUrl.protocol !== "https:" || !(host === "shopee.com.br" || host.endsWith(".shopee.com.br")))
+          return json({ error: "Por segurança, use um link HTTPS de shopee.com.br." }, 400);
+        if (productUrl.length > 2000) return json({ error: "Link muito longo." }, 400);
+
+        let product = { url: productUrl, title: "", description: "", image: "", price: "" };
+        try {
+          const page = await fetch(productUrl, {
+            headers: { "User-Agent": "Mozilla/5.0 (compatible; BLACKShopAI/1.0)", "Accept": "text/html" },
+            redirect: "follow",
+            signal: AbortSignal.timeout(8000)
+          });
+          const finalUrl = new URL(page.url || productUrl);
+          if (!["shopee.com.br"].some(domain => finalUrl.hostname === domain || finalUrl.hostname.endsWith("." + domain)))
+            return json({ error: "O link redirecionou para um domínio não permitido." }, 400);
+          if (page.ok) {
+            const html = (await page.text()).slice(0, 350000);
+            const meta = (key) => {
+              const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\      const body = JSON.parse(rawBody);
+");
+              const patterns = [
+                new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i"),
+                new RegExp('<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', "i")
+              ];
+              for (const re of patterns) { const m = html.match(re); if (m) return m[1].replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").slice(0,1200); }
+              return "";
+            };
+            product.title = meta("og:title") || meta("twitter:title");
+            product.description = meta("og:description") || meta("description");
+            product.image = meta("og:image") || meta("twitter:image");
+            product.price = meta("product:price:amount") || meta("og:price:amount");
+          }
+        } catch { /* Shopee may block automated metadata requests; the script can still use the supplied link. */ }
+
+        const prompt = [
+          "Crie um anúncio curto para afiliado da Shopee Brasil, em português brasileiro.",
+          "Retorne SOMENTE JSON válido com as chaves: title, hook, voiceover, scenes, caption, hashtags, cta.",
+          "scenes deve ser uma lista de 4 a 6 objetos com durationSeconds, visual, onScreenText.",
+          "Não invente preço, desconto, avaliação, estoque, especificações ou resultados. Se não houver dados, não mencione.",
+          "Não diga que comprou ou testou o produto. Use linguagem persuasiva, honesta e sem promessas enganosas.",
+          "O link de afiliado deve ser mantido pelo usuário; não altere nem invente parâmetros de comissão.",
+          "Produto informado: " + JSON.stringify(product),
+          "Duração total desejada: aproximadamente 20 a 30 segundos. Formato vertical 9:16."
+        ].join("\\n");
+        const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: "Você é diretor criativo de anúncios curtos para afiliados. Seja claro, natural, persuasivo e honesto. Nunca invente características ou ofertas." }] },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.75, maxOutputTokens: 1200, responseMimeType: "application/json" }
+          })
+        });
+        const result = await upstream.json();
+        if (!upstream.ok) return json({ error: "Falha ao gerar roteiro com Gemini.", providerStatus: upstream.status }, 502);
+        const raw = result.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+        try {
+          const ad = JSON.parse(raw);
+          if (!ad.title || !ad.voiceover || !Array.isArray(ad.scenes)) throw new Error("Invalid output");
+          return json({ product, ad });
+        } catch { return json({ error: "A IA retornou um roteiro em formato inválido. Tente novamente." }, 502); }
+      }
       let contents = [];
       if (Array.isArray(body?.messages)) {
         const messages = body.messages.slice(-12);
