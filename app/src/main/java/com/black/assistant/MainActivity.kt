@@ -7,6 +7,17 @@ import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.util.Base64
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import java.io.File
+import java.io.FileInputStream
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -30,13 +41,104 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     private var pendingWebPermission: PermissionRequest? = null
+    private var activeWebView: WebView? = null
     private val audioRequestCode = 4102
     private val notificationRequestCode = 4103
     private val notificationChannelId = "black_alerts"
 
     private val localHost = "appassets.androidplatform.net"
 
+    private fun notifyMp4Export(message: String, success: Boolean) {
+        runOnUiThread {
+            val safe = JSONObject.quote(message)
+            activeWebView?.evaluateJavascript("window.onBlackMp4Complete && window.onBlackMp4Complete($safe, $success);", null)
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun publishMp4(tempFile: File, displayName: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/BLACK")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Não foi possível criar o arquivo MP4 na galeria.")
+            try {
+                contentResolver.openOutputStream(uri)?.use { output ->
+                    FileInputStream(tempFile).use { input -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Não foi possível gravar o MP4.")
+                val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                contentResolver.update(uri, done, null, null)
+                return "MP4 salvo em Filmes/BLACK: $displayName"
+            } catch (error: Exception) {
+                contentResolver.delete(uri, null, null)
+                throw error
+            }
+        }
+        throw IllegalStateException("A exportação para a galeria requer Android 10 ou superior.")
+    }
+
     inner class Bridge {
+        @JavascriptInterface
+        fun convertWebmToMp4(dataUrl: String, requestedName: String): String {
+            if (dataUrl.length > 140_000_000) return "Vídeo muito grande para conversão (limite aproximado de 100 MB)."
+            val encoded = dataUrl.substringAfter("base64,", "")
+            if (encoded.isBlank() || !dataUrl.startsWith("data:video/")) return "Arquivo WebM inválido."
+            val safeName = requestedName.replace(Regex("[^A-Za-z0-9_-]"), "_").take(50).ifBlank { "black-shop-video" } + ".mp4"
+            Thread {
+                var input: File? = null
+                var output: File? = null
+                try {
+                    val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                    input = File(cacheDir, "black-input-" + System.currentTimeMillis() + ".webm")
+                    input.writeBytes(bytes)
+                    output = File(cacheDir, "black-output-" + System.currentTimeMillis() + ".mp4")
+                    runOnUiThread {
+                        try {
+                            val listener = object : Transformer.Listener {
+                                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                    Thread {
+                                        try {
+                                            val message = publishMp4(output!!, safeName)
+                                            output.delete()
+                                            input?.delete()
+                                            notifyMp4Export(message, true)
+                                        } catch (error: Exception) {
+                                            notifyMp4Export("Falha ao salvar MP4: " + (error.message ?: "erro"), false)
+                                        }
+                                    }.start()
+                                }
+
+                                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                    input?.delete()
+                                    output?.delete()
+                                    notifyMp4Export("Falha na conversão MP4: " + (exportException.message ?: "codec não suportado neste aparelho"), false)
+                                }
+                            }
+                            Transformer.Builder(this@MainActivity)
+                                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                                .addListener(listener)
+                                .build()
+                                .start(MediaItem.fromUri(Uri.fromFile(input)), output!!.absolutePath)
+                        } catch (error: Exception) {
+                            input?.delete()
+                            output?.delete()
+                            notifyMp4Export("Não foi possível iniciar a conversão: " + (error.message ?: "erro"), false)
+                        }
+                    }
+                } catch (error: Exception) {
+                    input?.delete()
+                    output?.delete()
+                    notifyMp4Export("Erro ao preparar o vídeo: " + (error.message ?: "erro"), false)
+                }
+            }.start()
+            return "Conversão MP4 iniciada. Você receberá um aviso quando o arquivo estiver salvo em Filmes/BLACK."
+        }
+
         @JavascriptInterface
         fun openTermux() {
             runOnUiThread {
@@ -357,6 +459,7 @@ class MainActivity : Activity() {
             )
         }
 
+        activeWebView = web
         setContentView(web, ViewGroup.LayoutParams(-1, -1))
     }
 
@@ -410,6 +513,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         pendingWebPermission?.deny()
         pendingWebPermission = null
+        activeWebView = null
         super.onDestroy()
     }
 }
