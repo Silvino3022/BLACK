@@ -84,13 +84,12 @@ export default {
           if (page.ok) {
             const html = (await page.text()).slice(0, 350000);
             const meta = (key) => {
-              const escaped = key;
-");
-              const patterns = [
-                new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i"),
-                new RegExp('<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', "i")
-              ];
-              for (const re of patterns) { const m = html.match(re); if (m) return m[1].replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").slice(0,1200); }
+              const tags = html.match(/<meta\\b[^>]*>/gi) || [];
+              for (const tag of tags) {
+                const name = tag.match(/\\b(?:property|name)=["']([^"']+)["']/i)?.[1];
+                const content = tag.match(/\\bcontent=["']([^"']*)["']/i)?.[1];
+                if (name === key && content) return content.replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").slice(0,1200);
+              }
               return "";
             };
             product.title = meta("og:title") || meta("twitter:title");
