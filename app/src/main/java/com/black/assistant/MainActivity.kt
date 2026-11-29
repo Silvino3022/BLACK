@@ -3,6 +3,7 @@ package com.black.assistant
 import android.Manifest
 import android.app.Activity
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
@@ -61,6 +62,65 @@ class MainActivity : Activity() {
                     openHttpsUri(uri)
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun runTermuxDiagnostic(task: String): String {
+            val commands = mapOf(
+                "system" to Pair("/data/data/com.termux/files/usr/bin/uname", arrayOf("-a")),
+                "python" to Pair("/data/data/com.termux/files/usr/bin/python", arrayOf("--version")),
+                "disk" to Pair("/data/data/com.termux/files/usr/bin/df", arrayOf("-h", "/data/data/com.termux/files/home")),
+                "uptime" to Pair("/data/data/com.termux/files/usr/bin/uptime", emptyArray())
+            )
+            val command = commands[task] ?: return "Tarefa não permitida."
+            if (checkSelfPermission("com.termux.permission.RUN_COMMAND") != PackageManager.PERMISSION_GRANTED) {
+                return "Permissão RUN_COMMAND ainda não concedida. Abra as permissões do BLACK nas configurações Android."
+            }
+            val launch = packageManager.getLaunchIntentForPackage("com.termux")
+                ?: return "Termux não está instalado."
+            val requestId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+            val resultIntent = Intent(this@MainActivity, TermuxResultService::class.java)
+            val pending = PendingIntent.getService(
+                this@MainActivity,
+                requestId,
+                resultIntent,
+                PendingIntent.FLAG_ONE_SHOT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            )
+            return try {
+                val intent = Intent("com.termux.RUN_COMMAND").apply {
+                    setClassName("com.termux", "com.termux.app.RunCommandService")
+                    putExtra("com.termux.RUN_COMMAND_PATH", command.first)
+                    putExtra("com.termux.RUN_COMMAND_ARGUMENTS", command.second)
+                    putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                    putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                    putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "BLACK • diagnóstico local")
+                    putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "Comando de diagnóstico selecionado no BLACK.")
+                    putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pending)
+                }
+                startService(intent)
+                "Comando enviado ao Termux. O resultado aparecerá aqui quando terminar."
+            } catch (_: Exception) {
+                "Não foi possível iniciar o Termux. Confira a versão, a permissão RUN_COMMAND e allow-external-apps."
+            }
+        }
+
+        @JavascriptInterface
+        fun getTermuxResult(): String {
+            val prefs = getSharedPreferences("black_termux_results", MODE_PRIVATE)
+            return JSONObject().apply {
+                put("ready", prefs.getBoolean("ready", false))
+                put("task", prefs.getString("task", ""))
+                put("stdout", prefs.getString("stdout", ""))
+                put("stderr", prefs.getString("stderr", ""))
+                put("exitCode", prefs.getInt("exitCode", -1))
+                put("error", prefs.getString("error", ""))
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun clearTermuxResult() {
+            getSharedPreferences("black_termux_results", MODE_PRIVATE).edit().clear().apply()
         }
 
         @JavascriptInterface
