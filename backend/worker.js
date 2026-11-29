@@ -84,7 +84,7 @@ export default {
           if (page.ok) {
             const html = (await page.text()).slice(0, 350000);
             const meta = (key) => {
-              const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\      const body = JSON.parse(rawBody);
+              const escaped = key;
 ");
               const patterns = [
                 new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']*)["\\']', "i"),
