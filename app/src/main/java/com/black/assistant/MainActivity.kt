@@ -78,6 +78,7 @@ class MainActivity : Activity() {
             }
             val launch = packageManager.getLaunchIntentForPackage("com.termux")
                 ?: return "Termux não está instalado."
+            getSharedPreferences("black_termux_results", MODE_PRIVATE).edit().clear().putBoolean("ready", false).putString("task", task).apply()
             val requestId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
             val resultIntent = Intent(this@MainActivity, TermuxResultService::class.java)
             val pending = PendingIntent.getService(
