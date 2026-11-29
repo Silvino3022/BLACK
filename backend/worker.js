@@ -78,11 +78,22 @@ export default {
         });
         const result = await upstream.json();
         if (!upstream.ok) return json({ error: "Falha ao gerar narração com Gemini TTS.", providerStatus: upstream.status, details: result.error?.message || undefined }, 502);
-        const encoded = result.candidates?.[0]?.content?.parts?.find(part => part.inlineData?.data)?.inlineData?.data;
-        if (!encoded) return json({ error: "Gemini TTS não retornou áudio." }, 502);
-        const binary = atob(encoded);
-        const audio = new Uint8Array(binary.length);
+        const audioPart = result.candidates?.[0]?.content?.parts?.find(part => part.inlineData?.data)?.inlineData;
+        if (!audioPart?.data) return json({ error: "Gemini TTS não retornou áudio." }, 502);
+        const binary = atob(audioPart.data);
+        let audio = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) audio[i] = binary.charCodeAt(i);
+        const mime = String(audioPart.mimeType || "").toLowerCase();
+        if (!mime.includes("wav")) {
+          // Gemini TTS returns headerless 16-bit PCM, 24 kHz, mono.
+          const wav = new Uint8Array(44 + audio.length);
+          const view = new DataView(wav.buffer);
+          const write = (offset, value) => { for (let i = 0; i < value.length; i++) wav[offset + i] = value.charCodeAt(i); };
+          write(0, "RIFF"); view.setUint32(4, 36 + audio.length, true); write(8, "WAVE"); write(12, "fmt ");
+          view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+          view.setUint32(24, 24000, true); view.setUint32(28, 48000, true); view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, audio.length, true); wav.set(audio, 44); audio = wav;
+        }
         return new Response(audio, { status: 200, headers: { ...jsonHeaders, "Content-Type": "audio/wav", "Content-Disposition": "inline; filename=black-shop-voice.wav" } });
       }
       if (url.pathname === "/api/shop-script") {
