@@ -93,7 +93,7 @@ async function renderProductVideo(){
    status.textContent='Vídeo renderizado com narração e legendas. Formato WebM; ainda não é MP4.';
    combined.getTracks().forEach(t=>t.stop());audioCtx.close();URL.revokeObjectURL(url);
   };
-  const lines=[title,'Veja os detalhes deste produto','Confira as informações e o preço no link','Aproveite e confira na Shopee'];
+  const spoken=voice.match(/[^.!?]+[.!?]?/g)||[voice];const lines=[title,...spoken.map(x=>x.trim()).filter(Boolean)];
   const fps=30,total=Math.max(1,Math.ceil(audioBuffer.duration*fps));let frame=0;
   function draw(){
    const w=canvas.width,h=canvas.height,progress=Math.min(1,frame/total);
