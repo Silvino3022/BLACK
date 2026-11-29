@@ -15,7 +15,7 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: jsonHeaders });
     const url = new URL(request.url);
-    if (!["/api/chat", "/api/shop-script"].includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404);
+    if (!["/api/chat", "/api/shop-script", "/api/shop-products"].includes(url.pathname) || request.method !== "POST") return json({ error: "Not found" }, 404);
     if (!env.GEMINI_API_KEY || !env.BLACK_ACCESS_TOKEN) return json({ error: "Backend secrets not configured" }, 503);
     const auth = request.headers.get("Authorization") || "";
     const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -32,6 +32,36 @@ export default {
       const rawBody = await request.text();
       if (new TextEncoder().encode(rawBody).length > 24000) return json({ error: "Request too large" }, 413);
       const body = JSON.parse(rawBody);
+      if (url.pathname === "/api/shop-products") {
+        if (!env.SHOPEE_APP_ID || !env.SHOPEE_APP_SECRET)
+          return json({ error: "Conecte a Open API de Afiliados Shopee: configure SHOPEE_APP_ID e SHOPEE_APP_SECRET nos secrets do Worker." }, 503);
+        const keyword = typeof body?.keyword === "string" ? body.keyword.trim().slice(0, 80) : "";
+        if (!keyword) return json({ error: "Informe uma palavra-chave de produto." }, 400);
+        const page = Math.max(1, Math.min(10, Number.parseInt(body?.page, 10) || 1));
+        const limit = Math.max(1, Math.min(50, Number.parseInt(body?.limit, 10) || 30));
+        const graph = {
+          query: "query { productOfferV2(keyword: \"" + keyword.replace(/\\/g,"\\\\").replace(/"/g,'\\"') + "\", page: " + page + ", limit: " + limit + ") { nodes { itemId productName imageUrl priceMin priceMax commissionRate commission sales shopName productLink } pageInfo { hasNextPage } } }"
+        };
+        const bodyText = JSON.stringify(graph);
+        const timestamp = Math.floor(Date.now() / 1000).toString();
+        const encoder = new TextEncoder();
+        const digest = async (value) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+        const hex = (bytes) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+        const signature = hex(await digest(env.SHOPEE_APP_ID + timestamp + bodyText + env.SHOPEE_APP_SECRET));
+        const shopeeResponse = await fetch("https://open-api.affiliate.shopee.com.br/graphql", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "SHA256 Credential=" + env.SHOPEE_APP_ID + ", Timestamp=" + timestamp + ", Signature=" + signature
+          },
+          body: bodyText
+        });
+        const data = await shopeeResponse.json();
+        if (!shopeeResponse.ok || data.errors?.length)
+          return json({ error: "A Shopee recusou a consulta. Verifique se sua Open API está liberada e se as credenciais estão corretas.", details: data.errors || undefined }, 502);
+        const offers = data.data?.productOfferV2;
+        return json({ products: offers?.nodes || [], hasNextPage: !!offers?.pageInfo?.hasNextPage, keyword });
+      }
       if (url.pathname === "/api/shop-script") {
         const productUrl = typeof body?.productUrl === "string" ? body.productUrl.trim() : "";
         let parsedUrl;
