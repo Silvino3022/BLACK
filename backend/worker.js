@@ -82,32 +82,7 @@ export default {
         product.image = typeof supplied.imageUrl === "string" && supplied.imageUrl.startsWith("https://") ? supplied.imageUrl.slice(0, 2000) : "";
         product.price = supplied.priceMin != null ? String(supplied.priceMin).slice(0, 40) : "";
 
-        try {
-          const page = await fetch(productUrl, {
-            headers: { "User-Agent": "Mozilla/5.0 (compatible; BLACKShopAI/1.0)", "Accept": "text/html" },
-            redirect: "follow",
-            signal: AbortSignal.timeout(8000)
-          });
-          const finalUrl = new URL(page.url || productUrl);
-          if (!["shopee.com.br"].some(domain => finalUrl.hostname === domain || finalUrl.hostname.endsWith("." + domain)))
-            return json({ error: "O link redirecionou para um domínio não permitido." }, 400);
-          if (page.ok) {
-            const html = (await page.text()).slice(0, 350000);
-            const meta = (key) => {
-              const tags = html.match(/<meta\\b[^>]*>/gi) || [];
-              for (const tag of tags) {
-                const name = tag.match(/\\b(?:property|name)=["']([^"']+)["']/i)?.[1];
-                const content = tag.match(/\\bcontent=["']([^"']*)["']/i)?.[1];
-                if (name === key && content) return content.replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").slice(0,1200);
-              }
-              return "";
-            };
-            product.title = meta("og:title") || meta("twitter:title");
-            product.description = meta("og:description") || meta("description");
-            product.image = meta("og:image") || meta("twitter:image");
-            product.price = meta("product:price:amount") || meta("og:price:amount");
-          }
-        } catch { /* Shopee may block automated metadata requests; the script can still use the supplied link. */ }
+        product.description = typeof supplied.description === "string" ? supplied.description.slice(0, 1500) : product.description;
 
         const prompt = [
           "Crie um anúncio curto para afiliado da Shopee Brasil, em português brasileiro.",
