@@ -72,6 +72,16 @@ export default {
         if (productUrl.length > 2000) return json({ error: "Link muito longo." }, 400);
 
         let product = { url: productUrl, title: "", description: "", image: "", price: "" };
+        const supplied = body?.productData && typeof body.productData === "object" ? body.productData : {};
+        product.title = typeof supplied.productName === "string" ? supplied.productName.slice(0, 500) : "";
+        product.description = [
+          typeof supplied.shopName === "string" ? "Loja: " + supplied.shopName.slice(0, 120) : "",
+          supplied.sales != null ? "Vendas informadas pela Shopee: " + String(supplied.sales).slice(0, 30) : "",
+          supplied.commissionRate != null ? "Comissão informada: " + String(supplied.commissionRate).slice(0, 30) : ""
+        ].filter(Boolean).join(" | ");
+        product.image = typeof supplied.imageUrl === "string" && supplied.imageUrl.startsWith("https://") ? supplied.imageUrl.slice(0, 2000) : "";
+        product.price = supplied.priceMin != null ? String(supplied.priceMin).slice(0, 40) : "";
+
         try {
           const page = await fetch(productUrl, {
             headers: { "User-Agent": "Mozilla/5.0 (compatible; BLACKShopAI/1.0)", "Accept": "text/html" },
