@@ -1,0 +1,12 @@
+.gradle/
+**/build/
+local.properties
+*.bak
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+.idea/
+.DS_Store
