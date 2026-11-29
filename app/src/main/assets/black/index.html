@@ -8,10 +8,12 @@
 <input id="shopProductUrl" placeholder="Link de afiliado Shopee (https://...)">
 <input id="shopProductPrice" placeholder="Preço (opcional)">
 <input id="shopProductDetails" placeholder="Descrição/características confirmadas (opcional)">
+<label class="muted" for="shopProductImage">Foto real do produto (selecione no aparelho)</label><input id="shopProductImage" type="file" accept="image/*">
 <div class="row"><button onclick="addShopProduct()">ADICIONAR PRODUTO</button><button class="tile" onclick="clearShopProducts()">LIMPAR CATÁLOGO</button></div>
 <p class="muted" id="shopStatus">Cadastre produtos com links de afiliado válidos. A seleção automática funciona dentro do seu catálogo cadastrado.</p>
 <div class="row"><button id="shopRun" onclick="startShopBatch()">SELECIONAR E CRIAR ATÉ 100 ROTEIROS</button><button class="tile" onclick="exportShopScripts()">EXPORTAR ROTEIROS</button></div>
 <div class="log" id="shopLog">Aguardando produtos.</div><div id="shopResults"></div>
+<div class="item"><b>GERADOR DE VÍDEO • ESTILO PRODUTO</b><p class="muted">Use uma foto autorizada do produto. A BLACK cria um vídeo vertical com zoom suave, textos e cenas do roteiro. Nesta etapa o arquivo exportado é WebM sem narração embutida; a narração fica disponível como texto para gravação/TTS em uma etapa posterior.</p><input id="renderImage" type="file" accept="image/*"><input id="renderTitle" placeholder="Título do vídeo"><textarea id="renderVoiceover" rows="3" placeholder="Texto da narração (copiado do roteiro)"></textarea><button onclick="renderProductVideo()">RENDERIZAR VÍDEO VERTICAL</button><div id="renderStatus" class="muted">Aguardando foto e roteiro.</div><canvas id="productCanvas" width="720" height="1280" style="display:none;width:100%;max-width:320px;border-radius:12px"></canvas><video id="productPreview" controls playsinline style="display:none;width:100%;max-width:320px;margin-top:10px"></video><a id="productDownload" style="display:none;color:#ff9ba0" download="black-shop-video.webm">BAIXAR VÍDEO WEBM</a></div>
 <p class="muted">Esta etapa gera roteiros e descrições. A renderização de vídeos com voz/legendas e publicação na Shopee exigem etapas adicionais. O limite é de até 100 roteiros por dia, não 100 vídeos renderizados.</p></section>
 <section class="card" id="chat"><h2>BLACK CHAT</h2><div class="row"><input id="backendUrl" placeholder="URL HTTPS do backend Gemini (https://...)"><button onclick="saveBackend()">SALVAR</button><button onclick="testBackend()">TESTAR IA</button></div><input id="accessToken" type="password" autocomplete="off" placeholder="Token de acesso do BLACK (não é a chave Gemini)"><p class="muted">O token de acesso é configurado como BLACK_ACCESS_TOKEN no Worker. A chave Gemini fica somente no servidor.</p><p class="muted" id="aiStatus">IA: configure um backend seguro. A chave Gemini fica no servidor, nunca no APK.</p><div id="log" class="log">BLACK inicializado. Assistente local demonstrativo.</div><div class="row"><button class="tile" onclick="clearHistory()">APAGAR HISTÓRICO</button></div><p class="muted" id="historyStatus">Histórico local ativado.</p><div class="row"><input id="msg" placeholder="Digite para BLACK"><button onclick="send()">ENVIAR</button></div><p class="muted">Para conectar: configure GEMINI_API_KEY e BLACK_ACCESS_TOKEN como secrets no Cloudflare Worker. Nunca cole a chave Gemini neste aplicativo.</p></section>
 <section class="card" id="voice"><h2>BLACK VOICE</h2><div class="row"><button onclick="listen()">🎙 FALAR</button><button onclick="say('Olá. BLACK está pronto.')">🔊 TESTAR VOZ</button><button onclick="speechSynthesis.cancel()">PARAR</button></div><p id="voiceStatus" class="muted">Reconhecimento depende do suporte do Android/WebView e pode exigir internet. Sem escuta contínua em segundo plano.</p></section>
@@ -57,6 +59,47 @@ function renderShopResults(){const root=document.getElementById('shopResults');r
 async function startShopBatch(){const button=document.getElementById('shopRun'),status=document.getElementById('shopStatus'),log=document.getElementById('shopLog');button.disabled=true;shopScripts=[];document.getElementById('shopResults').textContent='';let count=Number(localStorage.getItem(shopDailyKey())||0);try{const catalog=savedShopProducts();if(!catalog.length)throw new Error('Cadastre primeiro produtos e links de afiliado da Shopee.');const remaining=Math.max(0,100-count);if(!remaining)throw new Error('A meta diária de 100 roteiros já foi atingida neste aparelho.');const ordered=catalog.slice().sort((a,b)=>(Number(b.commission||0)-Number(a.commission||0)));const batch=ordered.slice(0,remaining);status.textContent='Selecionando produtos do seu catálogo e criando roteiros...';for(const product of batch){status.textContent='Criando roteiro '+(shopScripts.length+1)+' de '+batch.length+'...';const productData={productName:product.name,priceMin:product.price||'',description:product.details||''};const result=await shopRequest('/api/shop-script',{productUrl:product.url,productData});shopScripts.push({product,ad:result.ad});renderShopResults();localStorage.setItem(shopDailyKey(),String(count+shopScripts.length));refreshShopCount();log.textContent='Produtos cadastrados: '+catalog.length+'\\nRoteiros criados neste lote: '+shopScripts.length+'\\nMeta diária: '+(count+shopScripts.length)+' / 100';}status.textContent='Concluído: '+shopScripts.length+' roteiros preparados. Ainda não são vídeos renderizados.';}catch(e){status.textContent='Não foi possível concluir: '+e.message;log.textContent='Roteiros criados: '+shopScripts.length+'\\n'+e.message;}finally{button.disabled=false;refreshShopCount()}}
 function exportShopScripts(){if(!shopScripts.length){alert('Ainda não há roteiros para exportar.');return}const blob=new Blob([JSON.stringify(shopScripts,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='black-shop-roteiros.json';a.click();URL.revokeObjectURL(url)}
 refreshShopCount();
+
+let productRenderImage=null;
+function renderProductVideo(){
+ const input=document.getElementById('renderImage'),file=input.files&&input.files[0],status=document.getElementById('renderStatus');
+ if(!file){status.textContent='Selecione uma foto real do produto.';return}
+ if(!file.type.startsWith('image/')){status.textContent='O arquivo precisa ser uma imagem.';return}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Este WebView não oferece gravação de vídeo. Atualize o Android System WebView/Chrome.';return}
+ const img=new Image(),url=URL.createObjectURL(file),canvas=document.getElementById('productCanvas'),ctx=canvas.getContext('2d');
+ const title=(document.getElementById('renderTitle').value||'Confira este produto').slice(0,90);
+ const voice=(document.getElementById('renderVoiceover').value||'').slice(0,2500);
+ status.textContent='Preparando vídeo vertical...';
+ img.onload=()=>{
+  const stream=canvas.captureStream(30),chunks=[];
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  let recorder;try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)}catch(e){status.textContent='Não foi possível iniciar o renderizador: '+e.message;URL.revokeObjectURL(url);return}
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  recorder.onerror=()=>{status.textContent='Falha durante a gravação do vídeo.'};
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'}),out=URL.createObjectURL(blob),video=document.getElementById('productPreview'),link=document.getElementById('productDownload');
+   video.src=out;video.style.display='block';link.href=out;link.style.display='inline-block';link.textContent='BAIXAR VÍDEO ('+Math.round(blob.size/1024)+' KB)';status.textContent='Vídeo renderizado. Formato WebM, sem áudio incorporado. A narração está no roteiro abaixo para gravação ou TTS.';
+   stream.getTracks().forEach(t=>t.stop());URL.revokeObjectURL(url);
+  };
+  const lines=[title,'Veja os detalhes deste produto','Confira as informações e o preço no link','Aproveite e confira na Shopee'];
+  const duration=12,fps=30,total=duration*fps;let frame=0;
+  function draw(){
+   const w=canvas.width,h=canvas.height,progress=frame/total;
+   ctx.fillStyle='#120d0e';ctx.fillRect(0,0,w,h);
+   const scale=1.04+progress*.16,iw=img.width,ih=img.height,base=Math.max(w/iw,h/ih)*.72,sw=iw*base*scale,sh=ih*base*scale;
+   ctx.save();ctx.beginPath();ctx.rect(0,70,w,h-360);ctx.clip();ctx.drawImage(img,(w-sw)/2,(h-430-sh)/2,sw,sh);ctx.restore();
+   const grad=ctx.createLinearGradient(0,h-470,0,h);grad.addColorStop(0,'rgba(8,5,6,0)');grad.addColorStop(.35,'rgba(8,5,6,.88)');grad.addColorStop(1,'rgba(8,5,6,.98)');ctx.fillStyle=grad;ctx.fillRect(0,h-500,w,500);
+   ctx.fillStyle='#ff4652';ctx.font='bold 28px sans-serif';ctx.fillText('OFERTA SHOPEE',42,82);
+   const idx=Math.min(lines.length-1,Math.floor(progress*lines.length));ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';
+   const words=lines[idx].split(' ');let row='',y=h-320;for(const word of words){const test=row?row+' '+word:word;if(ctx.measureText(test).width>630){ctx.fillText(row,42,y);row=word;y+=54}else row=test}if(row)ctx.fillText(row,42,y);
+   ctx.fillStyle='#ffc0c4';ctx.font='26px sans-serif';ctx.fillText('Confira o link de afiliado',42,h-90);
+   frame++;if(frame<=total)requestAnimationFrame(draw);else recorder.stop();
+  }
+  recorder.start();document.getElementById('productPreview').style.display='none';document.getElementById('productDownload').style.display='none';requestAnimationFrame(draw);
+ };
+ img.onerror=()=>{status.textContent='Não foi possível abrir essa imagem.';URL.revokeObjectURL(url)};
+ img.src=url;
+}
 function googleSearch(){const q=(document.getElementById('googleQuery').value||'').trim();if(!q)return;const u='https://www.google.com/search?q='+encodeURIComponent(q);if(window.BlackAndroid)BlackAndroid.openExternal(u);else window.open(u,'_blank','noopener')}function go(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}function reply(t){document.getElementById('log').textContent=t}
 const backendStore='black_backend_url',tokenStore='black_access_token';
 function saveBackend(){const u=document.getElementById('backendUrl').value.trim(),t=document.getElementById('accessToken').value.trim();if(u){try{const p=new URL(u);if(p.protocol!=='https:'||p.username||p.password||p.search||p.hash||p.pathname!=='/'){throw new Error('URL inválida')}}catch(e){document.getElementById('aiStatus').textContent='Informe somente a origem HTTPS do Worker, por exemplo https://seu-worker.workers.dev';return}}if(u&&!t){document.getElementById('aiStatus').textContent='Informe o token de acesso configurado no Worker.';return}if(u)localStorage.setItem(backendStore,u);else localStorage.removeItem(backendStore);if(t)localStorage.setItem(tokenStore,t);else localStorage.removeItem(tokenStore);document.getElementById('aiStatus').textContent=u?'Configuração salva neste aparelho. Toque em TESTAR IA para validar.':'Backend removido.'}
